@@ -109,3 +109,40 @@ test('server: serves the app, config and the worker API', async () => {
   assert.equal(q.quotes[0].price, 110);
   assert.equal((await realFetch(`${base}/..%2fserver.js`)).status, 403);
 });
+
+test('CORS: restricted mode still allows requests without an Origin (same-site / server)', async () => {
+  const res = await call('/api/quotes?symbols=AAPL', { env: { ALLOWED_ORIGINS: 'https://me.example' } });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('access-control-allow-origin'), null);
+});
+
+// ---- Netlify function -------------------------------------------------------
+test('netlify function: serves the API and only allows its own site cross-origin', async () => {
+  globalThis.Netlify = { env: { get: () => undefined } };
+  const fn = await import('../netlify/functions/market.mjs');
+  assert.equal(fn.config.path, '/api/*');
+  const ctx = { site: { url: 'https://stocks.netlify.app' } };
+  const req = (origin) => new Request('https://stocks.netlify.app/api/quotes?symbols=AAPL', { headers: origin ? { Origin: origin } : {} });
+  const same = await fn.default(req(), ctx);
+  assert.equal((await same.json()).quotes[0].price, 110);
+  assert.equal((await fn.default(req('https://stocks.netlify.app'), ctx)).status, 200);
+  assert.equal((await fn.default(req('https://other.example'), ctx)).status, 403);
+});
+
+test('write-config: builds public/config.js from env vars', async () => {
+  const { execFileSync } = require('child_process');
+  const fs = require('fs');
+  const path = require('path');
+  const file = path.join(__dirname, '../public/config.js');
+  const original = fs.readFileSync(file, 'utf8');
+  try {
+    execFileSync(process.execPath, [path.join(__dirname, '../scripts/write-config.mjs')], {
+      env: { ...process.env, GOOGLE_CLIENT_ID: 'abc.apps.googleusercontent.com', STOCK_API_BASE: '' },
+    });
+    const sandbox = { window: {} };
+    require('vm').runInNewContext(fs.readFileSync(file, 'utf8'), sandbox);
+    assert.deepEqual(JSON.parse(JSON.stringify(sandbox.window.STOCK_APP_CONFIG)), { apiBase: '', googleClientId: 'abc.apps.googleusercontent.com' });
+  } finally {
+    fs.writeFileSync(file, original);
+  }
+});

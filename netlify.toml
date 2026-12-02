@@ -1,0 +1,16 @@
+# Netlify deploy settings (see README → "Publish on Netlify").
+[build]
+  publish = "public"
+  command = "node scripts/write-config.mjs"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# Always fetch fresh app files; the service worker handles offline use.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

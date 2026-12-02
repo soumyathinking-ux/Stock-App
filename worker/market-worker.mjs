@@ -93,7 +93,9 @@ function corsHeaders(request, env) {
   const allowed = String(env?.ALLOWED_ORIGINS || '*').split(',').map((s) => s.trim()).filter(Boolean);
   if (allowed.includes('*')) return { 'Access-Control-Allow-Origin': '*' };
   const origin = request.headers.get('Origin');
-  return origin && allowed.includes(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : null;
+  // No Origin header: same-site page or a non-browser client — allowed, no CORS header needed.
+  if (!origin) return {};
+  return allowed.includes(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : null;
 }
 
 function json(status, body, headers, maxAge = 0) {
