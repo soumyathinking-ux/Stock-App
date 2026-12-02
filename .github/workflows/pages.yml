@@ -1,0 +1,44 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Settings → Secrets and variables → Actions → Variables
+      - name: Write site config from repository variables
+        env:
+          STOCK_API_BASE: ${{ vars.STOCK_API_BASE }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: |
+          node -e '
+            const config = { apiBase: process.env.STOCK_API_BASE || "", googleClientId: process.env.GOOGLE_CLIENT_ID || "" };
+            require("fs").writeFileSync("public/config.js", "window.STOCK_APP_CONFIG = " + JSON.stringify(config, null, 2) + ";\n");
+            console.log(config);
+          '
+          if [ -z "$STOCK_API_BASE" ]; then echo "::warning::STOCK_API_BASE is not set - market data won't load. See README."; fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v4

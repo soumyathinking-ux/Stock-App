@@ -1,0 +1,9 @@
+# Optional: deploy from the command line with `npx wrangler deploy` (run inside worker/).
+# You can instead paste market-worker.mjs into the Cloudflare dashboard.
+name = "stock-app-data"
+main = "market-worker.mjs"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Lock this down to your site, e.g. "https://your-name.github.io,http://localhost:3000"
+ALLOWED_ORIGINS = "*"

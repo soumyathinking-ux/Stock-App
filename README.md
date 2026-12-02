@@ -1,62 +1,105 @@
 # Stock App
 
-A small browser app for keeping an eye on the market and tracking the stocks you own.
+A browser app for keeping an eye on the market and tracking the stocks you own. Works on phones, tablets and desktops, and can be installed to your home screen.
 
-- **Market overview** – S&P 500, Dow, Nasdaq, Russell 2000, VIX, 10Y yield, gold and Bitcoin, with intraday sparklines.
-- **Portfolio** – log buys and sells (with fees); see shares, average cost, current value, today's change, and unrealized/realized P/L (average-cost method).
-- **Charts** – click any market card, holding, or watchlist item for a 1D / 5D / 1M / 6M / 1Y / 5Y price chart.
-- **Watchlist** – follow tickers you don't own.
-- **Ticker search** – type a company name in the transaction form to find its symbol; the current price is filled in for you.
-- **Export / Import** – back up your transactions as JSON.
-- **Google sign-in (optional)** – sign in to save your portfolio on the server and see it on any device.
+- **Market overview**: S&P 500, Dow, Nasdaq, Russell 2000, VIX, 10Y yield, gold and Bitcoin, with intraday sparklines.
+- **Portfolio**: log buys and sells (with fees) and see shares, average cost, value, today's change, and unrealized/realized P/L (average-cost method).
+- **Charts**: tap any market card, holding or watchlist item for a 1D–5Y chart. Drag across the chart to see prices.
+- **Watchlist** and **ticker search** (type "apple" to find AAPL; the current price is filled in for you).
+- **Sign in with Google** (optional) to save your portfolio to your own Google Drive and use it on any device.
+- **Export / Import** to back up your transactions as JSON.
 
-Quotes refresh every 60 seconds while the tab is visible.
+Once set up, the site lives at **https://soumyathinking-ux.github.io/Stock-App/**
 
-## Run it
+## How it fits together
 
-Requires Node.js 18 or newer. No `npm install` needed – there are no dependencies.
-
-```bash
-npm start          # or: node server.js
+```
+  Browser (phone / desktop)
+   ├── site files ........ GitHub Pages            (public/)
+   ├── market data ....... your Cloudflare Worker  (worker/market-worker.mjs) → Yahoo Finance
+   └── saved portfolio ... the user's Google Drive (hidden app folder, via Google sign-in)
 ```
 
-Then open <http://localhost:3000>.
+GitHub Pages can only host static files, and browsers aren't allowed to call Yahoo Finance directly, so a small free Cloudflare Worker fetches market data for the site. Portfolios are saved in each user's own Google Drive, in a hidden app-only folder that only this app can see, so there's no database to run. People who don't sign in keep their portfolio in their browser.
 
-Use a different port with `PORT=8080 npm start`. To try the app offline with fake prices, run `npm run demo`.
+## Put it online (one-time setup)
 
-## Turn on Google sign-in
+### 1. Deploy the market-data Worker (≈5 min, free)
 
-Without this the app still works, but portfolios are only stored in the browser.
+1. Sign up or log in at [dash.cloudflare.com](https://dash.cloudflare.com/).
+2. Go to **Workers & Pages → Create → Create Worker**, name it e.g. `stock-app-data`, and click **Deploy**.
+3. Click **Edit code**, delete the sample code, and paste in the entire contents of [`worker/market-worker.mjs`](worker/market-worker.mjs). Click **Deploy**.
+4. Copy the Worker's URL, e.g. `https://stock-app-data.your-name.workers.dev`. Opening it in a browser should show `{"ok":true,...}`.
+5. *(Recommended)* Under the Worker's **Settings → Variables**, add `ALLOWED_ORIGINS` = `https://soumyathinking-ux.github.io` so only your site can use it.
 
-1. Go to [Google Cloud Console → APIs & Services → Credentials](https://console.cloud.google.com/apis/credentials) (create a project if asked).
-2. If prompted, set up the **OAuth consent screen** (External, app name, your email). No scopes are needed beyond the defaults.
-3. **Create credentials → OAuth client ID → Web application.**
-4. Under **Authorized JavaScript origins** add the address you open the app at, e.g. `http://localhost:3000` **and** `http://localhost`. (For a deployed site, add its `https://` address.) No redirect URIs are needed.
-5. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) and start the server with it:
+Prefer the command line? Run `cd worker && npx wrangler deploy` instead.
+
+### 2. Create a Google sign-in client (optional, ≈10 min)
+
+Skip this if you don't need sign-in. The app still works and saves in the browser.
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a project.
+2. **APIs & Services → Library**: search for **Google Drive API** and click **Enable**.
+3. **APIs & Services → OAuth consent screen** (also called "Google Auth Platform"): set it up as **External**, with an app name and your email. Under **Data access / Scopes**, add `.../auth/drive.appdata`.
+   - While the app is in **Testing**, only the Google accounts you list under **Test users** can sign in. To let anyone sign in, click **Publish app**. Google may ask you to verify the app first, depending on the scopes.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.** Under **Authorized JavaScript origins**, add:
+   - `https://soumyathinking-ux.github.io`
+   - `http://localhost:3000` and `http://localhost` (for local testing)
+5. Copy the **Client ID** (ends with `.apps.googleusercontent.com`).
+
+### 3. Tell the site about them
+
+In this GitHub repo: **Settings → Secrets and variables → Actions → Variables tab → New repository variable**:
+
+| Name | Value |
+| --- | --- |
+| `STOCK_API_BASE` | your Worker URL from step 1 |
+| `GOOGLE_CLIENT_ID` | the client ID from step 2 (leave unset to hide sign-in) |
+
+These values aren't secret: they're visible to anyone who loads the site.
+
+### 4. Turn on GitHub Pages
+
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
+2. Merge this branch into `main`. Every push to `main` deploys automatically (see the **Actions** tab). To redeploy after changing a variable, open **Actions → Deploy to GitHub Pages → Run workflow**.
+
+## Using it on your phone
+
+Open the site and add it to your home screen. It then opens full-screen like an app.
+- **iPhone / iPad (Safari):** Share button → **Add to Home Screen**.
+- **Android (Chrome):** ⋮ menu → **Add to Home screen** / **Install app**.
+
+The app works in any modern browser (Chrome, Safari, Firefox, Edge, Samsung Internet).
+
+### About sign-in and syncing
+
+- Google only gives web apps short-lived access, so after you reopen the app it shows your last-synced portfolio straight away, along with a **⟳ sync** button. Tap it to fetch the latest copy from Drive. Edits made before you tap are kept on the device and uploaded when you do.
+- If the same portfolio is changed on two devices before syncing, the app asks which version to keep.
+- Signing out removes the copy from that device. Your data stays in your Google Drive.
+- To delete the saved data entirely, open Google Drive → ⚙ Settings → **Manage apps** → find this app → **Delete hidden app data**.
+
+## Run it locally
+
+Requires Node.js 18+. There are no dependencies to install.
 
 ```bash
-GOOGLE_CLIENT_ID=1234-abc.apps.googleusercontent.com npm start
+npm start                    # http://localhost:3000, live data
+npm run demo                 # fake prices, works offline
+GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com npm start   # with sign-in
+npm test                     # tests for the Worker and local server
 ```
 
-A **Sign in with Google** button appears in the top right. The first time someone signs in, they're offered to copy the portfolio from their browser into their account.
+Locally, `server.js` serves `public/` and answers `/api/*` with the same Worker code, so you don't need Cloudflare for development.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `GOOGLE_CLIENT_ID` | *(unset → sign-in off)* | Your OAuth Web client ID |
-| `DATA_DIR` | `./data` | Where user portfolios (`users/<google-id>.json`) are saved |
-| `SESSION_SECRET` | auto-generated into `DATA_DIR/.session-secret` | Signs session cookies; set it explicitly when deploying |
-| `PORT` | `3000` | Port to listen on |
+## Project layout
 
-Back up the `data/` folder – it holds everyone's saved portfolios. It's git-ignored.
+| Path | What it is |
+| --- | --- |
+| `public/` | The website: plain HTML/CSS/JS with no build step. `config.js` holds the Worker URL and Google client ID. |
+| `public/drive.js` | Google sign-in and saving to Google Drive |
+| `public/sw.js`, `manifest.webmanifest`, `icons/` | Home-screen install and offline support |
+| `worker/market-worker.mjs` | The Cloudflare Worker that fetches market data |
+| `server.js` | Local development server |
+| `.github/workflows/pages.yml` | Deploys `public/` to GitHub Pages |
 
-## How it works
-
-- `server.js` serves the page and proxies market data from Yahoo Finance's public chart and search endpoints (a browser can't call them directly because of CORS). Responses are cached briefly (quotes 30s, history 5 min).
-- `public/` holds the app (plain HTML/CSS/JS, no build step).
-- **Signed out:** transactions and watchlist are saved in the browser's `localStorage`.
-- **Signed in:** the browser gets an ID token from Google; the server checks its signature against Google's public keys, then sets a signed, HttpOnly session cookie (30 days). Each change is saved to `data/users/<google-id>.json`. If you edit on two devices at once, the last save wins; switching back to a tab reloads the latest copy.
-- `npm test` runs the sign-in and storage tests.
-
-Tickers use Yahoo symbols: `AAPL`, `BRK-B`, `^GSPC` (indexes), `BTC-USD` (crypto), `SHOP.TO` / `VOD.L` / `RELIANCE.NS` (non-US exchanges).
-
-*Quotes may be delayed. Yahoo's endpoints are unofficial and can change. Not financial advice.*
+*Market data comes from Yahoo Finance's unofficial public endpoints. It may be delayed, and the endpoints can change without notice. Not financial advice.*

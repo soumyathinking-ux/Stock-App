@@ -2,45 +2,58 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Stock App</title>
+  <meta name="description" content="Track the market and your stock portfolio." />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#171a21" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Stocks" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="topbar">
-    <h1>📈 Stock App</h1>
+    <h1><img src="icons/icon.svg" alt="" width="26" height="26" /> <span>Stock App</span></h1>
     <div class="topbar-right">
-      <span id="status" class="muted">Loading…</span>
-      <button id="refreshBtn" class="btn ghost" title="Refresh now">↻ Refresh</button>
+      <span id="status" class="status muted">Loading…</span>
+      <button id="refreshBtn" class="btn ghost icon-only" title="Refresh now" aria-label="Refresh">↻<span class="btn-label"> Refresh</span></button>
       <div id="account" class="account"></div>
     </div>
   </header>
 
   <main>
+    <p id="setupNotice" class="notice" hidden></p>
+
     <!-- Market overview -->
-    <section>
-      <h2>Market</h2>
+    <section aria-labelledby="marketHeading">
+      <h2 id="marketHeading">Market</h2>
       <div id="market" class="cards"></div>
     </section>
 
     <!-- Portfolio summary -->
-    <section>
-      <h2>My Portfolio</h2>
+    <section aria-labelledby="portfolioHeading">
+      <h2 id="portfolioHeading">My Portfolio</h2>
       <div id="summary" class="summary"></div>
     </section>
 
     <div class="grid">
       <!-- Holdings -->
-      <section class="panel">
+      <section id="holdingsPanel" class="panel">
         <div class="panel-head">
           <h3>Holdings</h3>
           <div class="actions">
             <button id="exportBtn" class="btn ghost small">Export</button>
-            <label class="btn ghost small">Import<input id="importFile" type="file" accept="application/json" hidden /></label>
+            <label class="btn ghost small">Import<input id="importFile" type="file" accept="application/json,.json" hidden /></label>
           </div>
         </div>
         <div class="table-wrap">
-          <table id="holdings">
+          <table id="holdings" class="responsive">
             <thead>
               <tr>
                 <th>Symbol</th><th class="num">Shares</th><th class="num">Avg cost</th>
@@ -50,17 +63,17 @@
             </thead>
             <tbody></tbody>
           </table>
-          <p id="holdingsEmpty" class="empty">No holdings yet. Add your first purchase →</p>
+          <p id="holdingsEmpty" class="empty">No holdings yet. Add your first purchase below.</p>
         </div>
       </section>
 
       <!-- Add transaction -->
-      <section class="panel">
+      <section id="txPanel" class="panel">
         <h3>Add transaction</h3>
         <form id="txForm" autocomplete="off">
           <div class="field symbol-field">
             <label for="txSymbol">Symbol</label>
-            <input id="txSymbol" placeholder="e.g. AAPL or search 'apple'" required />
+            <input id="txSymbol" placeholder="AAPL, or search 'apple'" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" required />
             <ul id="suggestions" class="suggestions" hidden></ul>
           </div>
           <div class="row">
@@ -76,18 +89,18 @@
           <div class="row">
             <div class="field">
               <label for="txShares">Shares</label>
-              <input id="txShares" type="number" step="any" min="0" required />
+              <input id="txShares" type="number" inputmode="decimal" step="any" min="0" enterkeyhint="next" required />
             </div>
             <div class="field">
               <label for="txPrice">Price / share</label>
-              <input id="txPrice" type="number" step="any" min="0" required />
+              <input id="txPrice" type="number" inputmode="decimal" step="any" min="0" enterkeyhint="next" required />
             </div>
           </div>
           <div class="field">
             <label for="txFees">Fees (optional)</label>
-            <input id="txFees" type="number" step="any" min="0" value="0" />
+            <input id="txFees" type="number" inputmode="decimal" step="any" min="0" value="0" enterkeyhint="done" />
           </div>
-          <button class="btn primary" type="submit">Add</button>
+          <button class="btn primary block" type="submit">Add transaction</button>
           <p id="txError" class="error" hidden></p>
         </form>
       </section>
@@ -95,10 +108,10 @@
 
     <div class="grid">
       <!-- Chart -->
-      <section class="panel">
+      <section id="chartPanel" class="panel">
         <div class="panel-head">
           <h3 id="chartTitle">Chart</h3>
-          <div id="ranges" class="ranges">
+          <div id="ranges" class="ranges" role="group" aria-label="Chart range">
             <button data-range="1d">1D</button><button data-range="5d">5D</button>
             <button data-range="1mo" class="active">1M</button><button data-range="6mo">6M</button>
             <button data-range="1y">1Y</button><button data-range="5y">5Y</button>
@@ -112,8 +125,8 @@
       <section class="panel">
         <h3>Watchlist</h3>
         <form id="watchForm" class="inline-form">
-          <input id="watchSymbol" placeholder="Add symbol, e.g. NVDA" />
-          <button class="btn primary small" type="submit">Add</button>
+          <input id="watchSymbol" placeholder="Add symbol, e.g. NVDA" aria-label="Symbol to watch" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" />
+          <button class="btn primary" type="submit">Add</button>
         </form>
         <ul id="watchlist" class="watchlist"></ul>
       </section>
@@ -123,7 +136,7 @@
     <section class="panel">
       <h3>Transactions</h3>
       <div class="table-wrap">
-        <table id="transactions">
+        <table id="transactions" class="responsive">
           <thead>
             <tr><th>Date</th><th>Type</th><th>Symbol</th><th class="num">Shares</th>
               <th class="num">Price</th><th class="num">Fees</th><th class="num">Total</th><th></th></tr>
@@ -136,9 +149,13 @@
   </main>
 
   <footer class="muted">
-    Data from Yahoo Finance via the local server; quotes may be delayed. <span id="storageNote">Your portfolio is stored only in this browser (use Export to back it up).</span> Not financial advice.
+    Market data from Yahoo Finance; quotes may be delayed. <span id="storageNote"></span> Not financial advice.
   </footer>
 
+  <button id="fab" class="fab" aria-label="Add transaction">+</button>
+
+  <script src="config.js"></script>
+  <script src="drive.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
