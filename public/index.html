@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stock App</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>📈 Stock App</h1>
+    <div class="topbar-right">
+      <span id="status" class="muted">Loading…</span>
+      <button id="refreshBtn" class="btn ghost" title="Refresh now">↻ Refresh</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Market overview -->
+    <section>
+      <h2>Market</h2>
+      <div id="market" class="cards"></div>
+    </section>
+
+    <!-- Portfolio summary -->
+    <section>
+      <h2>My Portfolio</h2>
+      <div id="summary" class="summary"></div>
+    </section>
+
+    <div class="grid">
+      <!-- Holdings -->
+      <section class="panel">
+        <div class="panel-head">
+          <h3>Holdings</h3>
+          <div class="actions">
+            <button id="exportBtn" class="btn ghost small">Export</button>
+            <label class="btn ghost small">Import<input id="importFile" type="file" accept="application/json" hidden /></label>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="holdings">
+            <thead>
+              <tr>
+                <th>Symbol</th><th class="num">Shares</th><th class="num">Avg cost</th>
+                <th class="num">Price</th><th class="num">Day</th><th class="num">Value</th>
+                <th class="num">Total P/L</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <p id="holdingsEmpty" class="empty">No holdings yet. Add your first purchase →</p>
+        </div>
+      </section>
+
+      <!-- Add transaction -->
+      <section class="panel">
+        <h3>Add transaction</h3>
+        <form id="txForm" autocomplete="off">
+          <div class="field symbol-field">
+            <label for="txSymbol">Symbol</label>
+            <input id="txSymbol" placeholder="e.g. AAPL or search 'apple'" required />
+            <ul id="suggestions" class="suggestions" hidden></ul>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="txType">Type</label>
+              <select id="txType"><option value="buy">Buy</option><option value="sell">Sell</option></select>
+            </div>
+            <div class="field">
+              <label for="txDate">Date</label>
+              <input id="txDate" type="date" required />
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="txShares">Shares</label>
+              <input id="txShares" type="number" step="any" min="0" required />
+            </div>
+            <div class="field">
+              <label for="txPrice">Price / share</label>
+              <input id="txPrice" type="number" step="any" min="0" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="txFees">Fees (optional)</label>
+            <input id="txFees" type="number" step="any" min="0" value="0" />
+          </div>
+          <button class="btn primary" type="submit">Add</button>
+          <p id="txError" class="error" hidden></p>
+        </form>
+      </section>
+    </div>
+
+    <div class="grid">
+      <!-- Chart -->
+      <section class="panel">
+        <div class="panel-head">
+          <h3 id="chartTitle">Chart</h3>
+          <div id="ranges" class="ranges">
+            <button data-range="1d">1D</button><button data-range="5d">5D</button>
+            <button data-range="1mo" class="active">1M</button><button data-range="6mo">6M</button>
+            <button data-range="1y">1Y</button><button data-range="5y">5Y</button>
+          </div>
+        </div>
+        <div id="chartInfo" class="chart-info"></div>
+        <div class="chart-box"><canvas id="chart"></canvas><div id="tooltip" class="tooltip" hidden></div></div>
+      </section>
+
+      <!-- Watchlist -->
+      <section class="panel">
+        <h3>Watchlist</h3>
+        <form id="watchForm" class="inline-form">
+          <input id="watchSymbol" placeholder="Add symbol, e.g. NVDA" />
+          <button class="btn primary small" type="submit">Add</button>
+        </form>
+        <ul id="watchlist" class="watchlist"></ul>
+      </section>
+    </div>
+
+    <!-- Transactions -->
+    <section class="panel">
+      <h3>Transactions</h3>
+      <div class="table-wrap">
+        <table id="transactions">
+          <thead>
+            <tr><th>Date</th><th>Type</th><th>Symbol</th><th class="num">Shares</th>
+              <th class="num">Price</th><th class="num">Fees</th><th class="num">Total</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p id="txEmpty" class="empty">No transactions yet.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="muted">
+    Data from Yahoo Finance via the local server; quotes may be delayed. Your portfolio is stored only in this browser (use Export to back it up). Not financial advice.
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

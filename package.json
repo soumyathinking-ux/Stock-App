@@ -1,0 +1,11 @@
+{
+  "name": "stock-app",
+  "version": "1.0.0",
+  "description": "Browser app for live market stats and tracking your stock holdings",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "demo": "MOCK=1 node server.js"
+  },
+  "engines": { "node": ">=18" }
+}
