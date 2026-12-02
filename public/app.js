@@ -21,23 +21,67 @@ const state = {
   watchlist: ['AAPL', 'MSFT', 'NVDA'],
   quotes: {},       // symbol -> quote
   chart: { symbol: '^GSPC', range: '1mo', data: null },
+  googleClientId: null, // set when the server has Google sign-in configured
+  user: null,           // signed-in user, or null for a guest
+  sync: 'idle',         // 'idle' | 'saving' | 'saved' | 'error'
+  syncError: '',
 };
+const DEFAULT_WATCHLIST = ['AAPL', 'MSFT', 'NVDA'];
 
-function load() {
+// Guests keep their portfolio in localStorage; signed-in users on the server.
+function readLocal() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-    if (saved) {
-      state.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
-      state.watchlist = Array.isArray(saved.watchlist) ? saved.watchlist : state.watchlist;
-    }
-  } catch { /* storage unavailable or corrupt — start fresh */ }
+    return {
+      transactions: Array.isArray(saved?.transactions) ? saved.transactions : [],
+      watchlist: Array.isArray(saved?.watchlist) ? saved.watchlist : [...DEFAULT_WATCHLIST],
+    };
+  } catch {
+    return { transactions: [], watchlist: [...DEFAULT_WATCHLIST] };
+  }
 }
+function applyPortfolio(p) {
+  state.transactions = p.transactions;
+  state.watchlist = p.watchlist;
+}
+function load() {
+  applyPortfolio(readLocal());
+}
+
+let saveTimer = null;
 function save() {
+  if (state.sessionExpired) return; // will be pushed after the user signs back in
+  if (state.user) {
+    clearTimeout(saveTimer);
+    state.sync = 'saving';
+    renderAccount();
+    saveTimer = setTimeout(saveToServer, 400);
+    return;
+  }
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({
       transactions: state.transactions, watchlist: state.watchlist,
     }));
   } catch { /* ignore */ }
+}
+async function saveToServer() {
+  saveTimer = null;
+  try {
+    await api('/api/portfolio', {
+      method: 'PUT',
+      body: { transactions: state.transactions, watchlist: state.watchlist },
+    });
+    if (!saveTimer) state.sync = 'saved';
+  } catch (e) {
+    state.sync = 'error';
+    state.syncError = e.status === 401 ? 'Session expired — sign in again to save' : `Save failed: ${e.message}`;
+    if (e.status === 401) {
+      // Keep the unsaved edits in memory (not in guest storage) until they sign in again.
+      state.sessionExpired = true;
+      state.user = null;
+    }
+  }
+  renderAccount();
 }
 
 // ---------------------------------------------------------------------------
@@ -72,11 +116,20 @@ function compact(n) {
   return Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 2 }).format(n);
 }
 
-async function api(path) {
-  const res = await fetch(path);
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-  return body;
+async function api(path, { method = 'GET', body } = {}) {
+  const res = await fetch(path, {
+    method,
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    credentials: 'same-origin',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
 }
 
 // ---------------------------------------------------------------------------
@@ -510,20 +563,154 @@ function setupImportExport() {
 }
 
 // ---------------------------------------------------------------------------
+// Google sign-in
+// ---------------------------------------------------------------------------
+function renderAccount() {
+  const el = $('#account');
+  $('#storageNote').textContent = state.user
+    ? `Your portfolio is saved to your Google account (${state.user.email}).`
+    : 'Your portfolio is stored only in this browser (use Export to back it up)'
+      + (state.googleClientId ? ' — sign in with Google to save it to your account.' : '.');
+  if (!state.googleClientId) { el.innerHTML = ''; return; }
+
+  if (state.user) {
+    const sync = {
+      saving: '<span class="sync muted">Saving…</span>',
+      saved: '<span class="sync muted">✓ Saved</span>',
+      error: `<span class="sync error">${esc(state.syncError)}</span>`,
+    }[state.sync] || '';
+    const u = state.user;
+    const avatar = u.picture
+      ? `<img class="avatar" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer" />`
+      : `<span class="avatar"></span>`;
+    el.innerHTML = `${sync}<div class="who" title="${esc(u.email)}">${avatar}<span class="name">${esc(u.name)}</span></div>
+      <button id="signOutBtn" class="btn ghost small">Sign out</button>`;
+    $('#signOutBtn').onclick = signOut;
+  } else {
+    el.innerHTML = (state.sync === 'error' ? `<span class="sync error">${esc(state.syncError)}</span>` : '')
+      + '<div id="gsiButton"></div>';
+    renderGoogleButton();
+  }
+}
+
+function renderGoogleButton() {
+  const el = document.getElementById('gsiButton');
+  if (!el || !window.google?.accounts?.id) return;
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  google.accounts.id.renderButton(el, {
+    theme: dark ? 'filled_black' : 'outline', size: 'medium', text: 'signin_with', shape: 'pill',
+  });
+}
+
+function loadGoogleScript() {
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client';
+  s.async = true;
+  s.onload = () => {
+    google.accounts.id.initialize({ client_id: state.googleClientId, callback: onGoogleCredential });
+    renderGoogleButton();
+  };
+  s.onerror = () => {
+    state.sync = 'error';
+    state.syncError = "Couldn't load Google sign-in";
+    renderAccount();
+  };
+  document.head.appendChild(s);
+}
+
+async function onGoogleCredential({ credential }) {
+  try {
+    const { user } = await api('/api/auth/google', { method: 'POST', body: { credential } });
+    await enterAccount(user);
+    renderAll();
+    refreshQuotes();
+  } catch (e) {
+    alert(`Sign-in failed: ${e.message}`);
+  }
+}
+
+// Switch the app over to the signed-in user's saved portfolio.
+async function enterAccount(user) {
+  const { portfolio } = await api('/api/portfolio');
+  const resumeUnsaved = state.sessionExpired && state.lastUserId === user.id;
+  state.sessionExpired = false;
+  state.user = user;
+  state.lastUserId = user.id;
+  state.sync = 'idle';
+
+  if (resumeUnsaved) {
+    save(); // push edits made after the session expired
+  } else if (portfolio) {
+    applyPortfolio({
+      transactions: portfolio.transactions || [],
+      watchlist: portfolio.watchlist || [...DEFAULT_WATCHLIST],
+    });
+  } else {
+    // First sign-in: offer to move this browser's guest portfolio into the account.
+    const local = readLocal();
+    const n = local.transactions.length;
+    if (n && confirm(`Copy the ${n} transaction${n === 1 ? '' : 's'} saved in this browser to your account?`)) {
+      applyPortfolio(local);
+      save();
+    } else {
+      applyPortfolio({ transactions: [], watchlist: [...DEFAULT_WATCHLIST] });
+    }
+  }
+  renderAccount();
+}
+
+async function signOut() {
+  if (saveTimer) { clearTimeout(saveTimer); await saveToServer(); }
+  await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  window.google?.accounts?.id?.disableAutoSelect();
+  state.user = null;
+  state.sync = 'idle';
+  state.sessionExpired = false;
+  load();
+  renderAccount();
+  renderAll();
+  refreshQuotes();
+}
+
+// Pick up changes made on another device when coming back to this tab.
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !state.user || saveTimer || state.sync === 'saving') return;
+  try {
+    const { portfolio } = await api('/api/portfolio');
+    if (portfolio && state.user && !saveTimer) {
+      applyPortfolio({ transactions: portfolio.transactions || [], watchlist: portfolio.watchlist || [] });
+      renderAll();
+    }
+  } catch { /* offline or signed out — keep what we have */ }
+});
+
+// ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
-load();
-setupTxForm();
-setupWatchForm();
-setupImportExport();
-$('#refreshBtn').onclick = () => { refreshQuotes(); selectChart(state.chart.symbol); };
-document.querySelectorAll('#ranges button').forEach((b) => b.onclick = () => selectChart(state.chart.symbol, b.dataset.range));
-const chartCanvas = $('#chart');
-chartCanvas.addEventListener('mousemove', (e) => drawChart(e.offsetX));
-chartCanvas.addEventListener('mouseleave', () => drawChart());
-window.addEventListener('resize', () => { renderMarket(); drawChart(); });
+async function boot() {
+  setupTxForm();
+  setupWatchForm();
+  setupImportExport();
+  $('#refreshBtn').onclick = () => { refreshQuotes(); selectChart(state.chart.symbol); };
+  document.querySelectorAll('#ranges button').forEach((b) => b.onclick = () => selectChart(state.chart.symbol, b.dataset.range));
+  const chartCanvas = $('#chart');
+  chartCanvas.addEventListener('mousemove', (e) => drawChart(e.offsetX));
+  chartCanvas.addEventListener('mouseleave', () => drawChart());
+  window.addEventListener('resize', () => { renderMarket(); drawChart(); });
 
-renderAll();
-refreshQuotes();
-selectChart(state.chart.symbol);
-setInterval(() => { if (!document.hidden) refreshQuotes(); }, REFRESH_MS);
+  try {
+    const [{ googleClientId }, { user }] = await Promise.all([api('/api/config'), api('/api/me')]);
+    state.googleClientId = googleClientId;
+    if (user) await enterAccount(user); else load();
+    if (googleClientId) loadGoogleScript();
+  } catch {
+    load(); // server without account support, or offline: guest mode
+  }
+  renderAccount();
+  renderAll();
+  refreshQuotes();
+  selectChart(state.chart.symbol);
+  setInterval(() => { if (!document.hidden) refreshQuotes(); }, REFRESH_MS);
+}
+
+boot();

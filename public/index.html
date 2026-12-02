@@ -12,6 +12,7 @@
     <div class="topbar-right">
       <span id="status" class="muted">Loading…</span>
       <button id="refreshBtn" class="btn ghost" title="Refresh now">↻ Refresh</button>
+      <div id="account" class="account"></div>
     </div>
   </header>
 
@@ -135,7 +136,7 @@
   </main>
 
   <footer class="muted">
-    Data from Yahoo Finance via the local server; quotes may be delayed. Your portfolio is stored only in this browser (use Export to back it up). Not financial advice.
+    Data from Yahoo Finance via the local server; quotes may be delayed. <span id="storageNote">Your portfolio is stored only in this browser (use Export to back it up).</span> Not financial advice.
   </footer>
 
   <script src="app.js"></script>

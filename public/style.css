@@ -45,6 +45,13 @@ h3 { font-size: 15px; margin: 0 0 12px; }
 }
 .topbar-right { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 
+.account { display: flex; align-items: center; gap: 8px; }
+.account .who { display: flex; align-items: center; gap: 8px; }
+.account .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--border); object-fit: cover; }
+.account .name { font-weight: 500; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account .sync { font-size: 12px; }
+@media (max-width: 700px) { .account .name, .account .sync { display: none; } #status { display: none; } }
+
 .btn {
   border: 1px solid var(--border); background: var(--panel); color: var(--text);
   padding: 8px 14px; border-radius: 8px; cursor: pointer; font: inherit;
