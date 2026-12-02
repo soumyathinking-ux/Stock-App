@@ -1,5 +1,7 @@
 # Stock App
 
+**Live:** https://stock-app-portfolio.netlify.app
+
 A browser app for keeping an eye on the market and tracking the stocks you own. Works on phones, tablets and desktops, and can be installed to your home screen.
 
 - **Market overview**: S&P 500, Dow, Nasdaq, Russell 2000, VIX, 10Y yield, gold and Bitcoin, with intraday sparklines.

@@ -229,7 +229,7 @@ footer {
   .sync-btn { padding: 4px; min-width: 36px; justify-content: center; }
 
   main { padding-left: calc(12px + var(--safe-l)); padding-right: calc(12px + var(--safe-r)); }
-  footer { padding-bottom: calc(96px + var(--safe-b)); } /* clear the floating + button */
+  footer { padding-bottom: calc(150px + var(--safe-b)); } /* clear the floating + button */
   h2 { margin: 18px 0 8px; }
 
   /* Market: one swipeable row instead of a tall grid */
@@ -283,7 +283,7 @@ footer {
 
   .fab {
     display: flex; align-items: center; justify-content: center;
-    position: fixed; right: calc(16px + var(--safe-r)); bottom: calc(16px + var(--safe-b)); z-index: 15;
+    position: fixed; right: calc(16px + var(--safe-r)); bottom: calc(76px + var(--safe-b)); z-index: 15; /* clears hosting badges in the corner */
     width: 56px; height: 56px; border-radius: 50%; border: none; cursor: pointer;
     background: var(--accent); color: #fff; font-size: 30px; line-height: 1;
     box-shadow: 0 6px 18px rgba(0,0,0,.25);
