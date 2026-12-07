@@ -93,3 +93,12 @@ Locally, `server.js` serves `public/` and answers `/api/*` with the same market-
 | `.github/workflows/pages.yml` | Deploys `public/` to GitHub Pages (alternative to Netlify) |
 
 *Market data comes from Yahoo Finance's unofficial public endpoints. It may be delayed, and the endpoints can change without notice. Not financial advice.*
+
+## How I built this
+
+I designed this project and directed the build. [Claude Code](https://claude.com/claude-code), Anthropic's AI coding agent, wrote the code from my instructions.
+
+- **My part:** the idea, the requirements, the process design, and every decision about what to build next and how it should work.
+- **Claude Code's part:** writing the code, tests and documentation to that design.
+
+This is how I like to work: turn an idea into a clear specification, then steer an AI agent through each iteration until the result does what I need. It is the same approach I bring to enterprise automation.
