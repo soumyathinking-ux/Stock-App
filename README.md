@@ -1,6 +1,6 @@
 # Stock App
 
-**Author:** Soumyadeep Sarkar · [LinkedIn](https://www.linkedin.com/in/soumyadeep-sarkar-b6a784b6/) · Idea and design by me, code written with [Claude Code](https://claude.com/claude-code)
+**Author:** Soumyadeep Sarkar · [LinkedIn](https://www.linkedin.com/in/soumyadeep-sarkar-b6a784b6) · Idea and design by me, code written with [Claude Code](https://claude.com/claude-code)
 
 **Live:** https://stock-app-portfolio.netlify.app
 
@@ -109,4 +109,4 @@ This is how I like to work: turn an idea into a clear specification, then steer 
 
 ## Author
 
-**Soumyadeep Sarkar**: [Connect on LinkedIn](https://www.linkedin.com/in/soumyadeep-sarkar-b6a784b6/)
+**Soumyadeep Sarkar**: [Connect on LinkedIn](https://www.linkedin.com/in/soumyadeep-sarkar-b6a784b6)
