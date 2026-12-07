@@ -1,5 +1,7 @@
 # Stock App
 
+**Author:** Soumyadeep Sarkar · [LinkedIn](https://www.linkedin.com/in/soumyadeep-sarkar-b6a784b6/) · Idea and design by me, code written with [Claude Code](https://claude.com/claude-code)
+
 **Live:** https://stock-app-portfolio.netlify.app
 
 A browser app for keeping an eye on the market and tracking the stocks you own. Works on phones, tablets and desktops, and can be installed to your home screen.
@@ -96,9 +98,15 @@ Locally, `server.js` serves `public/` and answers `/api/*` with the same market-
 
 ## How I built this
 
-I designed this project and directed the build. [Claude Code](https://claude.com/claude-code), Anthropic's AI coding agent, wrote the code from my instructions.
+I came up with this app and designed how it works. [Claude Code](https://claude.com/claude-code), Anthropic's AI coding agent, wrote the code from my instructions.
 
-- **My part:** the idea, the requirements, the process design, and every decision about what to build next and how it should work.
-- **Claude Code's part:** writing the code, tests and documentation to that design.
+- **My part:** the idea, what the app should do (market overview, portfolio tracking with profit and loss, watchlist, saving across devices), how it should feel on a phone, and how it should be hosted.
+- **Claude Code's part:** the front end, the serverless market-data function, Google sign-in with Drive storage, the automated tests and the deployment setup, built to that design.
+
+**What this shows:** product thinking for a full-stack web app (installable PWA, serverless functions, OAuth sign-in, cloud deployment) and delivering it by directing an AI agent.
 
 This is how I like to work: turn an idea into a clear specification, then steer an AI agent through each iteration until the result does what I need. It is the same approach I bring to enterprise automation.
+
+## Author
+
+**Soumyadeep Sarkar**: [Connect on LinkedIn](https://www.linkedin.com/in/soumyadeep-sarkar-b6a784b6/)
