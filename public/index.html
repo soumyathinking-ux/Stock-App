@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Stock App</title>
-  <meta name="description" content="Track the market and your stock portfolio." />
+  <title>Stocks</title>
+  <meta name="description" content="Live markets, stock charts and fundamentals, and a portfolio tracker with returns, dividends and alerts." />
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#171a21" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#0d0f14" media="(prefers-color-scheme: dark)" />
   <meta name="color-scheme" content="light dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -16,146 +16,55 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="modulepreload" href="js/main.js" />
+  <script>
+    // Apply the saved theme before first paint (avoids a flash).
+    try { var t = JSON.parse(localStorage.getItem('stockapp.settings') || '{}').theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
 </head>
 <body>
+  <a class="skip" href="#view">Skip to content</a>
   <header class="topbar">
-    <h1><img src="icons/icon.svg" alt="" width="26" height="26" /> <span>Stock App</span></h1>
+    <a class="brand" href="#/" aria-label="Stocks home"><img src="icons/icon.svg" alt="" width="28" height="28" /><span>Stocks</span></a>
+    <nav class="topnav" aria-label="Main">
+      <a href="#/" data-nav="home">Markets</a>
+      <a href="#/portfolio" data-nav="portfolio">Portfolio</a>
+      <a href="#/watchlist" data-nav="watchlist">Watchlist</a>
+      <a href="#/news" data-nav="news">News</a>
+    </nav>
+    <button id="searchBtn" class="search-trigger" aria-label="Search symbols" aria-keyshortcuts="/ Control+K Meta+K">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="label">Search stocks, ETFs, crypto</span><kbd>/</kbd>
+    </button>
     <div class="topbar-right">
-      <span id="status" class="status muted">Loading…</span>
-      <button id="refreshBtn" class="btn ghost icon-only" title="Refresh now" aria-label="Refresh">↻<span class="btn-label"> Refresh</span></button>
+      <span id="status" class="status muted" aria-live="polite"></span>
+      <button id="refreshBtn" class="icon-btn" title="Refresh prices" aria-label="Refresh prices">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
       <div id="account" class="account"></div>
     </div>
   </header>
 
-  <main>
+  <div class="shell">
     <p id="setupNotice" class="notice" hidden></p>
+    <main id="view" tabindex="-1"></main>
+    <footer class="muted">
+      Market data from Yahoo Finance; quotes may be delayed. <span id="storageNote"></span> Not financial advice.
+    </footer>
+  </div>
 
-    <!-- Market overview -->
-    <section aria-labelledby="marketHeading">
-      <h2 id="marketHeading">Market</h2>
-      <div id="market" class="cards"></div>
-    </section>
+  <nav class="tabbar" aria-label="Main">
+    <a href="#/" data-nav="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 4 8-8M15 8h5v5"/></svg><span>Markets</span></a>
+    <a href="#/portfolio" data-nav="portfolio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9l7.8 4.5A9 9 0 1 1 12 3z"/><path d="M15 3.5A9 9 0 0 1 20.5 11H15z"/></svg><span>Portfolio</span></a>
+    <button id="mSearch" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Search</span></button>
+    <a href="#/watchlist" data-nav="watchlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg><span>Watchlist</span></a>
+    <a href="#/news" data-nav="news"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/></svg><span>News</span></a>
+  </nav>
 
-    <!-- Portfolio summary -->
-    <section aria-labelledby="portfolioHeading">
-      <h2 id="portfolioHeading">My Portfolio</h2>
-      <div id="summary" class="summary"></div>
-    </section>
-
-    <div class="grid">
-      <!-- Holdings -->
-      <section id="holdingsPanel" class="panel">
-        <div class="panel-head">
-          <h3>Holdings</h3>
-          <div class="actions">
-            <button id="exportBtn" class="btn ghost small">Export</button>
-            <label class="btn ghost small">Import<input id="importFile" type="file" accept="application/json,.json" hidden /></label>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table id="holdings" class="responsive">
-            <thead>
-              <tr>
-                <th>Symbol</th><th class="num">Shares</th><th class="num">Avg cost</th>
-                <th class="num">Price</th><th class="num">Day</th><th class="num">Value</th>
-                <th class="num">Total P/L</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-          <p id="holdingsEmpty" class="empty">No holdings yet. Add your first purchase below.</p>
-        </div>
-      </section>
-
-      <!-- Add transaction -->
-      <section id="txPanel" class="panel">
-        <h3>Add transaction</h3>
-        <form id="txForm" autocomplete="off">
-          <div class="field symbol-field">
-            <label for="txSymbol">Symbol</label>
-            <input id="txSymbol" placeholder="AAPL, or search 'apple'" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" required />
-            <ul id="suggestions" class="suggestions" hidden></ul>
-          </div>
-          <div class="row">
-            <div class="field">
-              <label for="txType">Type</label>
-              <select id="txType"><option value="buy">Buy</option><option value="sell">Sell</option></select>
-            </div>
-            <div class="field">
-              <label for="txDate">Date</label>
-              <input id="txDate" type="date" required />
-            </div>
-          </div>
-          <div class="row">
-            <div class="field">
-              <label for="txShares">Shares</label>
-              <input id="txShares" type="number" inputmode="decimal" step="any" min="0" enterkeyhint="next" required />
-            </div>
-            <div class="field">
-              <label for="txPrice">Price / share</label>
-              <input id="txPrice" type="number" inputmode="decimal" step="any" min="0" enterkeyhint="next" required />
-            </div>
-          </div>
-          <div class="field">
-            <label for="txFees">Fees (optional)</label>
-            <input id="txFees" type="number" inputmode="decimal" step="any" min="0" value="0" enterkeyhint="done" />
-          </div>
-          <button class="btn primary block" type="submit">Add transaction</button>
-          <p id="txError" class="error" hidden></p>
-        </form>
-      </section>
-    </div>
-
-    <div class="grid">
-      <!-- Chart -->
-      <section id="chartPanel" class="panel">
-        <div class="panel-head">
-          <h3 id="chartTitle">Chart</h3>
-          <div id="ranges" class="ranges" role="group" aria-label="Chart range">
-            <button data-range="1d">1D</button><button data-range="5d">5D</button>
-            <button data-range="1mo" class="active">1M</button><button data-range="6mo">6M</button>
-            <button data-range="1y">1Y</button><button data-range="5y">5Y</button>
-          </div>
-        </div>
-        <div id="chartInfo" class="chart-info"></div>
-        <div class="chart-box"><canvas id="chart"></canvas><div id="tooltip" class="tooltip" hidden></div></div>
-      </section>
-
-      <!-- Watchlist -->
-      <section class="panel">
-        <h3>Watchlist</h3>
-        <form id="watchForm" class="inline-form">
-          <input id="watchSymbol" placeholder="Add symbol, e.g. NVDA" aria-label="Symbol to watch" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" />
-          <button class="btn primary" type="submit">Add</button>
-        </form>
-        <ul id="watchlist" class="watchlist"></ul>
-      </section>
-    </div>
-
-    <!-- Transactions -->
-    <section class="panel">
-      <h3>Transactions</h3>
-      <div class="table-wrap">
-        <table id="transactions" class="responsive">
-          <thead>
-            <tr><th>Date</th><th>Type</th><th>Symbol</th><th class="num">Shares</th>
-              <th class="num">Price</th><th class="num">Fees</th><th class="num">Total</th><th></th></tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-        <p id="txEmpty" class="empty">No transactions yet.</p>
-      </div>
-    </section>
-  </main>
-
-  <footer class="muted">
-    Market data from Yahoo Finance; quotes may be delayed. <span id="storageNote"></span> Not financial advice.
-  </footer>
-
-  <button id="fab" class="fab" aria-label="Add transaction">+</button>
+  <button id="fab" class="fab" aria-label="Add transaction" aria-keyshortcuts="N">+</button>
 
   <script src="config.js"></script>
   <script src="drive.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

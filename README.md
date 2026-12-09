@@ -4,14 +4,33 @@
 
 **Live:** https://stock-app-portfolio.netlify.app
 
-A browser app for keeping an eye on the market and tracking the stocks you own. Works on phones, tablets and desktops, and can be installed to your home screen.
+A browser app for following the market and tracking the stocks you own. Works on phones, tablets and desktops, and can be installed to your home screen.
 
-- **Market overview**: S&P 500, Dow, Nasdaq, Russell 2000, VIX, 10Y yield, gold and Bitcoin, with intraday sparklines.
-- **Portfolio**: log buys and sells (with fees) and see shares, average cost, value, today's change, and unrealized/realized P/L (average-cost method).
-- **Charts**: tap any market card, holding or watchlist item for a 1D–5Y chart. Drag across the chart to see prices.
-- **Watchlist** and **ticker search** (type "apple" to find AAPL; the current price is filled in for you).
-- **Sign in with Google** (optional) to save your portfolio to your own Google Drive and use it on any device.
-- **Export / Import** to back up your transactions as JSON.
+**Markets**
+- S&P 500, Dow, Nasdaq, Russell 2000, VIX, 10Y yield, gold and Bitcoin with intraday sparklines, plus whether the market is open, in pre-market or after hours.
+- Sector heatmap (today's move of the 11 S&P sector ETFs) and top gainers, losers and most active stocks.
+- Latest market headlines, and a **News** tab with headlines about your own stocks.
+
+**Every stock, ETF, index or coin** (search with `/` or `⌘K`)
+- Interactive chart from 1 day to all-time: line or candlesticks, volume, 50- and 200-day moving averages, comparison with the S&P 500, and pre-/after-market trading. Drag across it (or use the arrow keys) to read prices.
+- Key statistics (market cap, P/E, EPS, dividend yield, beta, margins, cash and debt and more), analyst ratings and 12-month price targets, earnings per share against estimates, revenue and earnings by year or quarter, company profile, and an ETF's top holdings and sectors.
+- Upcoming earnings and ex-dividend dates, and recent news.
+
+**Portfolio**
+- Log buys and sells (with fees and notes); edit or delete them later. Sales can't exceed what you held at the time.
+- Value over time (1D to all-time), compared with putting the same money into the S&P 500.
+- Today's change, total and realized return, cost basis, holdings sortable by any column, closed positions, and allocation by stock, sector or asset type.
+- **Stock splits are applied automatically**, so older purchases match today's share prices.
+- Dividends received (estimated from ex-dividend dates and the shares you held) and expected income over the next year.
+- Export to CSV for spreadsheets, or back up and restore as JSON.
+
+**Watchlist and alerts**
+- Watchlist with sparklines, 52-week range and volume, in your own order or sorted by gain or loss.
+- **Price alerts**: get a notification when a stock rises or falls to your target while the app is open.
+
+**Everywhere**
+- Light and dark themes (or follow the system), a bottom tab bar on phones, keyboard shortcuts (`/` search, `N` new transaction).
+- **Sign in with Google** (optional) to save your portfolio, watchlist and alerts to your own Google Drive and use them on any device.
 
 ## How it fits together
 
@@ -24,7 +43,20 @@ A browser app for keeping an eye on the market and tracking the stocks you own. 
 
 Browsers aren't allowed to call Yahoo Finance directly, so a small server-side function fetches market data for the site. On Netlify it runs on the same site as the app, so it needs no extra setup. Portfolios are saved in each user's own Google Drive, in a hidden app-only folder that only this app can see, so there's no database to run. People who don't sign in keep their portfolio in their browser.
 
-The market-data code lives in one file, [`worker/market-worker.mjs`](worker/market-worker.mjs). Netlify, Cloudflare and the local server all use it.
+The market-data code lives in one file, [`worker/market-worker.mjs`](worker/market-worker.mjs). Netlify, Cloudflare and the local server all use it. It serves:
+
+| Endpoint | What it returns |
+| --- | --- |
+| `/api/quotes?symbols=AAPL,MSFT` | Price, day change, sparkline, market state, pre-/after-market price |
+| `/api/history?symbol=AAPL&range=1y` | Price bars (open, high, low, close, volume), dividends and splits |
+| `/api/summary?symbol=AAPL` | Key statistics, analyst ratings, earnings, financials, profile, ETF holdings |
+| `/api/events?symbols=AAPL,NVDA` | Full dividend and split history (for portfolio maths) |
+| `/api/profiles?symbols=AAPL,SPY` | Sector, industry and asset type (for allocation) |
+| `/api/news?symbols=AAPL` | Recent headlines (no symbols: general market news) |
+| `/api/movers?type=gainers` | Top gainers, `losers` or `active` |
+| `/api/search?q=apple` | Ticker search |
+
+Fundamentals (`/api/summary`, `/api/profiles`) and sometimes movers need a Yahoo Finance session, which the function sets up on its own. If Yahoo refuses it, those sections are hidden and everything else keeps working.
 
 ## Publish on Netlify (recommended)
 
@@ -74,9 +106,9 @@ Requires Node.js 18+. There are no dependencies to install.
 
 ```bash
 npm start                    # http://localhost:3000, live data
-npm run demo                 # fake prices, works offline
+npm run demo                 # realistic fake data for every page, works offline
 GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com npm start   # with sign-in
-npm test                     # tests for the Worker and local server
+npm test                     # tests for the market-data code, server and portfolio maths
 ```
 
 Locally, `server.js` serves `public/` and answers `/api/*` with the same market-data code, so you don't need Netlify or Cloudflare for development.
@@ -85,13 +117,22 @@ Locally, `server.js` serves `public/` and answers `/api/*` with the same market-
 
 | Path | What it is |
 | --- | --- |
-| `public/` | The website: plain HTML/CSS/JS with no build step. `config.js` holds the Worker URL and Google client ID. |
+| `public/` | The website: plain HTML, CSS and JavaScript modules, with no build step. `config.js` holds the Worker URL and Google client ID. |
+| `public/js/main.js` | App shell: page routing, top bar and tab bar, account menu, refresh loop, keyboard shortcuts |
+| `public/js/views/` | One file per page: `home`, `portfolio`, `watchlist`, `news`, `stock` (detail page) |
+| `public/js/store.js` | App state, saving (browser and Google Drive), live quotes, price alerts |
+| `public/js/portfolio.js` | Portfolio maths: positions, splits, dividends, value history, S&P 500 comparison, CSV |
+| `public/js/chart.js` | The interactive price chart, sparklines, donut and bar charts |
+| `public/js/components.js` | Transaction and alert dialogs, symbol search, the `⌘K` search palette |
+| `public/js/api.js`, `format.js`, `ui.js` | Market-data client, number and date formatting, dialogs, toasts and themes |
 | `public/drive.js` | Google sign-in and saving to Google Drive |
 | `public/sw.js`, `manifest.webmanifest`, `icons/` | Home-screen install and offline support |
 | `worker/market-worker.mjs` | Market-data code that fetches from Yahoo Finance (also deployable as a Cloudflare Worker) |
 | `netlify/functions/market.mjs`, `netlify.toml` | Netlify setup: serves `/api/*` from the code above |
+| `mock/market-mock.js` | Realistic fake data for `npm run demo` |
 | `scripts/write-config.mjs` | Writes `public/config.js` from environment variables at deploy time |
 | `server.js` | Local development server |
+| `test/` | Tests for the market-data code, the server and the portfolio maths |
 | `.github/workflows/pages.yml` | Deploys `public/` to GitHub Pages (alternative to Netlify) |
 
 *Market data comes from Yahoo Finance's unofficial public endpoints. It may be delayed, and the endpoints can change without notice. Not financial advice.*

@@ -1,8 +1,12 @@
 // Service worker: lets the app open (with your last-saved data) when offline,
 // and makes it installable. Network-first, so updates show up immediately when
 // online. Only caches this site's own files — never market data or Google calls.
-const CACHE = 'stock-app-v1';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'drive.js', 'config.js', 'manifest.webmanifest', 'icons/icon.svg'];
+const CACHE = 'stock-app-v2';
+const SHELL = [
+  './', 'index.html', 'style.css', 'drive.js', 'config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
+  'js/main.js', 'js/api.js', 'js/format.js', 'js/ui.js', 'js/chart.js', 'js/store.js', 'js/portfolio.js', 'js/components.js',
+  'js/views/shared.js', 'js/views/home.js', 'js/views/portfolio.js', 'js/views/watchlist.js', 'js/views/news.js', 'js/views/stock.js',
+];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
